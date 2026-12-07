@@ -1,666 +1,701 @@
 
-// =============================================
-// PROJECT ASM
-// CENTRAL ENGINE BRIDGE v0.4
-// =============================================
-
 "use strict";
 
+/* =========================================
+   PROJECT ASM — JAVASCRIPT BRIDGE
+   Version 0.5
+   ========================================= */
+
 const SCRATCH = 50000;
+const NOTE_STORAGE = "asmNotes";
+const TASK_STORAGE = "asmTasks";
+
+let ASM = null;
+let activeNote = -1;
+let timerInterval = null;
+let lastTimerUpdate = 0;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-const $ = id => document.getElementById(id);
+/* =========================================
+   DOM HELPERS
+   ========================================= */
 
-let ASM = null;
-let timerInterval = null;
-let lastTimerUpdate = 0;
-
-let currentNote = -1;
-
-
-// =============================================
-// MEMORY BRIDGE
-// =============================================
-
-function writeText(value, maxBytes) {
-    const output = [];
-
-    for (const character of String(value)) {
-        const bytes = encoder.encode(character);
-
-        if (output.length + bytes.length > maxBytes) {
-            break;
-        }
-
-        output.push(...bytes);
-    }
-
-    const data = new Uint8Array(output);
-
-    new Uint8Array(ASM.memory.buffer).set(data, SCRATCH);
-
-    return data.length;
+function $(id) {
+    return document.getElementById(id);
 }
 
-function readText(pointer, length) {
-    const memory = new Uint8Array(ASM.memory.buffer);
+function setText(id, value) {
+    const element = $(id);
+    if (element) element.textContent = value;
+}
+
+function setStatus(id, message) {
+    setText(id, message);
+}
+
+/* =========================================
+   WASM MEMORY HELPERS
+   ========================================= */
+
+function writeString(value, maxLength = 4096) {
+    const bytes = encoder.encode(String(value)).slice(0, maxLength);
+
+    new Uint8Array(
+        ASM.memory.buffer,
+        SCRATCH,
+        bytes.length
+    ).set(bytes);
+
+    return bytes.length;
+}
+
+function readString(pointer, length) {
+    if (!length || length <= 0) return "";
 
     return decoder.decode(
-        memory.slice(pointer, pointer + length)
+        new Uint8Array(ASM.memory.buffer, pointer, length)
     );
 }
 
+/* =========================================
+   CALCULATOR
+   ========================================= */
 
-// =============================================
-// ENGINE STATUS
-// =============================================
+function setupCalculator() {
+    const button = $("calculateButton");
 
-function setEngineStatus(message, success = true) {
-    $("engineStatus").textContent = message;
+    if (!button) return;
 
-    $("engineStatus").style.color = success
-        ? "#4ade80"
-        : "#ff6464";
+    button.addEventListener("click", () => {
+        const a = Number($("numberA")?.value);
+        const b = Number($("numberB")?.value);
+        const operation = $("operation")?.value;
+
+        if (!Number.isFinite(a) || !Number.isFinite(b)) {
+            setText("result", "Enter valid numbers.");
+            return;
+        }
+
+        let result;
+
+        switch (operation) {
+            case "add":
+            case "+":
+                result = ASM.add(a, b);
+                break;
+
+            case "subtract":
+            case "sub":
+            case "-":
+                result = ASM.sub(a, b);
+                break;
+
+            case "multiply":
+            case "mul":
+            case "*":
+                result = ASM.mul(a, b);
+                break;
+
+            case "divide":
+            case "div":
+            case "/":
+                if (b === 0) {
+                    setText("result", "Cannot divide by zero.");
+                    return;
+                }
+                result = ASM.div(a, b);
+                break;
+
+            case "square":
+                result = ASM.square(a);
+                break;
+
+            case "square_root":
+            case "sqrt":
+                if (a < 0) {
+                    setText("result", "Cannot square-root a negative number.");
+                    return;
+                }
+                result = ASM.square_root(a);
+                break;
+
+            case "absolute":
+            case "abs":
+                result = ASM.absolute(a);
+                break;
+
+            case "percentage":
+            case "percent":
+                result = ASM.percentage(a, b);
+                break;
+
+            default:
+                setText("result", "Unknown operation.");
+                return;
+        }
+
+        setText(
+            "result",
+            Number.isFinite(result)
+                ? String(Number(result.toFixed(8)))
+                : "Calculation error."
+        );
+    });
 }
 
+/* =========================================
+   NOTES
+   ========================================= */
 
-// =============================================
-// CALCULATOR
-// =============================================
-
-function calculate() {
-    if (!ASM) return;
-
-    const rawA = $("numberA").value;
-    const rawB = $("numberB").value;
-
-    const a = Number(rawA);
-    const b = Number(rawB);
-
-    const operation = $("operation").value;
-
-    if (rawA.trim() === "" || !Number.isFinite(a)) {
-        $("result").textContent = "Enter a valid first number.";
-        return;
-    }
-
-    const singleInput = [
-        "square",
-        "square_root",
-        "absolute"
-    ].includes(operation);
-
-    if (!singleInput && (rawB.trim() === "" || !Number.isFinite(b))) {
-        $("result").textContent = "Enter a valid second number.";
-        return;
-    }
-
-    if (operation === "div" && b === 0) {
-        $("result").textContent = "Cannot divide by zero.";
-        return;
-    }
-
-    if (operation === "square_root" && a < 0) {
-        $("result").textContent = "Invalid square root.";
-        return;
-    }
-
-    const operations = {
-        add: () => ASM.add(a, b),
-        sub: () => ASM.sub(a, b),
-        mul: () => ASM.mul(a, b),
-        div: () => ASM.div(a, b),
-        square: () => ASM.square(a),
-        square_root: () => ASM.square_root(a),
-        absolute: () => ASM.absolute(a),
-        percentage: () => ASM.percentage(a, b)
-    };
-
-    if (!operations[operation]) {
-        $("result").textContent = "Unknown operation.";
-        return;
-    }
-
-    const answer = operations[operation]();
-
-    $("result").textContent = Number.isFinite(answer)
-        ? String(answer)
-        : "Result is outside the supported range.";
-}
-
-
-// =============================================
-// NOTEPAD
-// =============================================
-
-function getNote(id) {
-    if (!ASM.note_active(id)) return null;
-
-    return {
-        id,
-        title: readText(
-            ASM.note_title_ptr(id),
-            ASM.note_title_len(id)
-        ),
-        content: readText(
-            ASM.note_content_ptr(id),
-            ASM.note_content_len(id)
-        )
-    };
-}
-
-function saveNotesToBrowser() {
+function getNotes() {
     const notes = [];
 
-    for (let id = 0; id < 16; id++) {
-        const note = getNote(id);
+    for (let i = 0; i < 16; i++) {
+        if (!ASM.note_active(i)) continue;
 
-        if (note) {
-            notes.push(note);
-        }
+        notes.push({
+            title: readString(
+                ASM.note_title_ptr(i),
+                ASM.note_title_len(i)
+            ),
+            content: readString(
+                ASM.note_content_ptr(i),
+                ASM.note_content_len(i)
+            )
+        });
     }
 
-    localStorage.setItem("asmNotes", JSON.stringify(notes));
+    return notes;
 }
 
-function restoreNotes() {
-    let notes = [];
-
-    try {
-        const stored = JSON.parse(
-            localStorage.getItem("asmNotes") || "[]"
-        );
-
-        if (Array.isArray(stored)) {
-            notes = stored;
-        }
-    } catch {
-        notes = [];
-    }
-
-    for (const note of notes.slice(0, 16)) {
-        const id = ASM.create_note();
-
-        if (id === -1) break;
-
-        const titleLength = writeText(
-            typeof note.title === "string" ? note.title : "Untitled",
-            128
-        );
-
-        ASM.set_title(id, SCRATCH, titleLength);
-
-        const contentLength = writeText(
-            typeof note.content === "string" ? note.content : "",
-            884
-        );
-
-        ASM.set_content(id, SCRATCH, contentLength);
-    }
+function saveNotesToStorage() {
+    localStorage.setItem(
+        NOTE_STORAGE,
+        JSON.stringify(getNotes())
+    );
 }
 
 function renderNotes() {
     const list = $("notesList");
+    if (!list) return;
 
     list.replaceChildren();
 
-    for (let id = 0; id < 16; id++) {
-        const note = getNote(id);
+    for (let i = 0; i < 16; i++) {
+        if (!ASM.note_active(i)) continue;
 
-        if (!note) continue;
+        const title = readString(
+            ASM.note_title_ptr(i),
+            ASM.note_title_len(i)
+        );
 
-        const button = document.createElement("button");
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "note-item";
+        item.textContent = title || "Untitled note";
 
-        button.className = "note-item";
-        button.textContent = note.title || "Untitled";
-
-        if (currentNote === id) {
-            button.classList.add("selected");
+        if (i === activeNote) {
+            item.classList.add("active");
         }
 
-        button.addEventListener("click", () => {
-            currentNote = id;
+        item.addEventListener("click", () => {
+            activeNote = i;
 
-            $("noteTitle").value = note.title;
-            $("noteContent").value = note.content;
+            if ($("noteTitle")) {
+                $("noteTitle").value = readString(
+                    ASM.note_title_ptr(i),
+                    ASM.note_title_len(i)
+                );
+            }
 
-            $("noteStatus").textContent = "Note opened.";
+            if ($("noteContent")) {
+                $("noteContent").value = readString(
+                    ASM.note_content_ptr(i),
+                    ASM.note_content_len(i)
+                );
+            }
 
             renderNotes();
+            setStatus("noteStatus", "Note opened.");
         });
 
-        list.appendChild(button);
+        list.appendChild(item);
     }
 }
 
-function saveNote() {
-    if (!ASM) return;
+function createNote() {
+    const index = ASM.create_note();
 
-    if (currentNote === -1) {
-        currentNote = ASM.create_note();
-    }
-
-    if (currentNote === -1) {
-        $("noteStatus").textContent = "Note storage is full.";
+    if (index < 0 || index >= 16) {
+        setStatus("noteStatus", "No available note slots.");
         return;
     }
 
-    const titleLength = writeText(
-        $("noteTitle").value || "Untitled",
-        128
+    activeNote = index;
+
+    if ($("noteTitle")) $("noteTitle").value = "";
+    if ($("noteContent")) $("noteContent").value = "";
+
+    saveNotesToStorage();
+    renderNotes();
+
+    setStatus("noteStatus", "New note created.");
+}
+
+function setupNotes() {
+    const saved = JSON.parse(
+        localStorage.getItem(NOTE_STORAGE) || "[]"
     );
 
-    const contentLength = writeText(
-        $("noteContent").value,
-        884
-    );
+    saved.slice(0, 16).forEach(note => {
+        const index = ASM.create_note();
 
-    ASM.set_title(currentNote, SCRATCH, titleLength);
-    ASM.set_content(currentNote, SCRATCH, contentLength);
+        if (index < 0 || index >= 16) return;
 
-    try {
-        saveNotesToBrowser();
+        const titleLength = writeString(note.title || "", 128);
+        ASM.set_title(index, SCRATCH, titleLength);
 
-        $("noteStatus").textContent =
-            "Note saved successfully.";
-    } catch {
-        $("noteStatus").textContent =
-            "Note saved in memory, but browser storage failed.";
+        const contentLength = writeString(note.content || "", 884);
+        ASM.set_content(index, SCRATCH, contentLength);
+    });
+
+    if ($("saveNote")) {
+        $("saveNote").addEventListener("click", () => {
+            if (activeNote < 0) {
+                setStatus("noteStatus", "Create or select a note first.");
+                return;
+            }
+
+            const titleLength = writeString(
+                $("noteTitle")?.value || "",
+                128
+            );
+
+            ASM.set_title(activeNote, SCRATCH, titleLength);
+
+            const contentLength = writeString(
+                $("noteContent")?.value || "",
+                884
+            );
+
+            ASM.set_content(activeNote, SCRATCH, contentLength);
+
+            saveNotesToStorage();
+            renderNotes();
+
+            setStatus("noteStatus", "Note saved.");
+        });
+    }
+
+    if ($("newNote")) {
+        $("newNote").addEventListener("click", createNote);
+    }
+
+    if ($("deleteNote")) {
+        $("deleteNote").addEventListener("click", () => {
+            if (activeNote < 0) {
+                setStatus("noteStatus", "Select a note first.");
+                return;
+            }
+
+            ASM.delete_note(activeNote);
+            activeNote = -1;
+
+            if ($("noteTitle")) $("noteTitle").value = "";
+            if ($("noteContent")) $("noteContent").value = "";
+
+            saveNotesToStorage();
+            renderNotes();
+
+            setStatus("noteStatus", "Note deleted.");
+        });
     }
 
     renderNotes();
 }
 
-function newNote() {
-    currentNote = -1;
+/* =========================================
+   TIMER
+   ========================================= */
 
-    $("noteTitle").value = "";
-    $("noteContent").value = "";
-
-    $("noteStatus").textContent = "New note.";
-
-    renderNotes();
-}
-
-function deleteNote() {
-    if (!ASM || currentNote === -1) {
-        $("noteStatus").textContent = "Select a note first.";
-        return;
-    }
-
-    ASM.delete_note(currentNote);
-
-    currentNote = -1;
-
-    $("noteTitle").value = "";
-    $("noteContent").value = "";
-
-    saveNotesToBrowser();
-    renderNotes();
-
-    $("noteStatus").textContent = "Note deleted.";
-}
-
-
-// =============================================
-// TIMER
-// =============================================
-
-function displayTimer() {
-    const remaining = ASM.timer_remaining();
+function updateTimerDisplay() {
+    const remaining = Math.max(0, ASM.timer_remaining());
 
     const minutes = Math.floor(remaining / 60);
     const seconds = remaining % 60;
 
-    $("timerDisplay").textContent =
-        String(minutes).padStart(2, "0") +
-        ":" +
-        String(seconds).padStart(2, "0");
-}
+    setText(
+        "timerDisplay",
+        `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+    );
 
-function stopTimer() {
-    if (timerInterval !== null) {
+    if (remaining === 0 && timerInterval !== null) {
         clearInterval(timerInterval);
         timerInterval = null;
+        setStatus("timerStatus", "Timer finished.");
     }
 }
 
-function startTimer() {
-    if (!ASM) return;
+function setupTimer() {
+    if ($("timerStart")) {
+        $("timerStart").addEventListener("click", () => {
+            const minutes = Number($("timerMinutes")?.value || 0);
+            const seconds = Number($("timerSeconds")?.value || 0);
 
-    if (ASM.timer_remaining() <= 0) {
-        const minutes = Number($("timerMinutes").value);
-        const seconds = Number($("timerSeconds").value);
+            if (
+                !Number.isFinite(minutes) ||
+                !Number.isFinite(seconds) ||
+                minutes < 0 ||
+                seconds < 0
+            ) {
+                setStatus("timerStatus", "Enter valid timer values.");
+                return;
+            }
 
-        if (
-            !Number.isInteger(minutes) ||
-            !Number.isInteger(seconds) ||
-            minutes < 0 ||
-            minutes > 999 ||
-            seconds < 0 ||
-            seconds > 59 ||
-            minutes * 60 + seconds <= 0
-        ) {
-            $("timerStatus").textContent =
-                "Enter a valid timer duration.";
+            const total = Math.floor(minutes * 60 + seconds);
+
+            if (total <= 0) {
+                setStatus("timerStatus", "Set a time greater than zero.");
+                return;
+            }
+
+            ASM.timer_set(total);
+            updateTimerDisplay();
+
+            if (timerInterval !== null) {
+                clearInterval(timerInterval);
+            }
+
+            lastTimerUpdate = Date.now();
+
+            timerInterval = setInterval(() => {
+                const now = Date.now();
+                const elapsed = Math.floor(
+                    (now - lastTimerUpdate) / 1000
+                );
+
+                if (elapsed > 0) {
+                    ASM.timer_tick(elapsed);
+                    lastTimerUpdate += elapsed * 1000;
+                    updateTimerDisplay();
+                }
+            }, 250);
+
+            setStatus("timerStatus", "Timer running.");
+        });
+    }
+
+    if ($("timerPause")) {
+        $("timerPause").addEventListener("click", () => {
+            if (timerInterval !== null) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+
+            setStatus("timerStatus", "Timer paused.");
+        });
+    }
+
+    if ($("timerReset")) {
+        $("timerReset").addEventListener("click", () => {
+            if (timerInterval !== null) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+
+            ASM.timer_reset();
+            updateTimerDisplay();
+
+            setStatus("timerStatus", "Timer reset.");
+        });
+    }
+
+    updateTimerDisplay();
+}
+
+/* =========================================
+   CONVERTER
+   ========================================= */
+
+function setupConverter() {
+    const button = $("convertButton");
+
+    if (!button) return;
+
+    button.addEventListener("click", () => {
+        const value = Number($("convertValue")?.value);
+        const type = $("convertType")?.value;
+
+        if (!Number.isFinite(value)) {
+            setText("convertResult", "Enter a valid number.");
             return;
         }
 
-        ASM.timer_set(minutes * 60 + seconds);
-    }
+        let result;
+        let unit = "";
 
-    stopTimer();
+        switch (type) {
+            case "km-miles":
+            case "km_to_miles":
+                result = ASM.km_to_miles(value);
+                unit = "miles";
+                break;
 
-    lastTimerUpdate = Date.now();
+            case "miles-km":
+            case "miles_to_km":
+                result = ASM.miles_to_km(value);
+                unit = "km";
+                break;
 
-    $("timerStatus").textContent = "Timer running.";
+            case "meters-feet":
+            case "meters_to_feet":
+                result = ASM.meters_to_feet(value);
+                unit = "feet";
+                break;
 
-    displayTimer();
+            case "kg-pounds":
+            case "kg_to_pounds":
+                result = ASM.kg_to_pounds(value);
+                unit = "pounds";
+                break;
 
-    timerInterval = setInterval(() => {
-        const now = Date.now();
+            case "c-f":
+            case "c_to_f":
+                result = ASM.c_to_f(value);
+                unit = "°F";
+                break;
 
-        const elapsed = Math.floor(
-            (now - lastTimerUpdate) / 1000
+            case "f-c":
+            case "f_to_c":
+                result = ASM.f_to_c(value);
+                unit = "°C";
+                break;
+
+            default:
+                setText("convertResult", "Unknown conversion.");
+                return;
+        }
+
+        setText(
+            "convertResult",
+            Number.isFinite(result)
+                ? `${Number(result.toFixed(4))} ${unit}`
+                : "Conversion error."
         );
-
-        if (elapsed < 1) return;
-
-        lastTimerUpdate += elapsed * 1000;
-
-        const remaining = ASM.timer_remaining();
-
-        for (let i = 0; i < Math.min(elapsed, remaining); i++) {
-            ASM.timer_tick();
-        }
-
-        displayTimer();
-
-        if (ASM.timer_remaining() <= 0) {
-            stopTimer();
-
-            $("timerStatus").textContent = "Time is up!";
-        }
-    }, 250);
+    });
 }
 
-function pauseTimer() {
-    stopTimer();
+/* =========================================
+   TASKS
+   ========================================= */
 
-    if (ASM && ASM.timer_remaining() > 0) {
-        $("timerStatus").textContent = "Timer paused.";
-    }
-}
-
-function resetTimer() {
-    if (!ASM) return;
-
-    stopTimer();
-
-    ASM.timer_reset();
-
-    displayTimer();
-
-    $("timerStatus").textContent = "Timer reset.";
-}
-
-
-// =============================================
-// CONVERTER
-// =============================================
-
-function convertValue() {
-    if (!ASM) return;
-
-    const rawValue = $("convertValue").value;
-    const value = Number(rawValue);
-
-    if (rawValue.trim() === "" || !Number.isFinite(value)) {
-        $("convertResult").textContent =
-            "Enter a valid number.";
-        return;
-    }
-
-    const type = $("convertType").value;
-
-    const conversions = {
-        km_to_miles: ASM.km_to_miles,
-        miles_to_km: ASM.miles_to_km,
-        meters_to_feet: ASM.meters_to_feet,
-        kg_to_pounds: ASM.kg_to_pounds,
-        c_to_f: ASM.c_to_f,
-        f_to_c: ASM.f_to_c
-    };
-
-    const conversion = conversions[type];
-
-    if (!conversion) {
-        $("convertResult").textContent =
-            "Unknown conversion.";
-        return;
-    }
-
-    const result = conversion(value);
-
-    $("convertResult").textContent =
-        Number.isFinite(result)
-            ? String(Number(result.toFixed(6)))
-            : "Invalid result.";
-}
-
-
-// =============================================
-// TASK MANAGER
-// =============================================
-
-function getTask(id) {
-    if (!ASM.task_active(id)) return null;
-
-    return {
-        id,
-        title: readText(
-            ASM.task_title_ptr(id),
-            ASM.task_title_len(id)
-        ),
-        completed: ASM.task_done(id) === 1
-    };
-}
-
-function saveTasks() {
+function getTasks() {
     const tasks = [];
 
-    for (let id = 0; id < 16; id++) {
-        const task = getTask(id);
+    for (let i = 0; i < 16; i++) {
+        if (!ASM.task_active(i)) continue;
 
-        if (task) tasks.push(task);
+        tasks.push({
+            title: readString(
+                ASM.task_title_ptr(i),
+                ASM.task_title_len(i)
+            ),
+            done: Boolean(ASM.task_done(i))
+        });
     }
 
-    localStorage.setItem(
-        "asmTasks",
-        JSON.stringify(tasks)
-    );
+    return tasks;
 }
 
-function restoreTasks() {
-    let tasks = [];
-
-    try {
-        const stored = JSON.parse(
-            localStorage.getItem("asmTasks") || "[]"
-        );
-
-        if (Array.isArray(stored)) {
-            tasks = stored;
-        }
-    } catch {
-        tasks = [];
-    }
-
-    for (const task of tasks.slice(0, 16)) {
-        const id = ASM.task_create();
-
-        if (id === -1) break;
-
-        const length = writeText(
-            typeof task.title === "string" ? task.title : "Untitled",
-            244
-        );
-
-        ASM.task_set_title(id, SCRATCH, length);
-
-        if (task.completed) {
-            ASM.task_toggle(id);
-        }
-    }
+function saveTasksToStorage() {
+    localStorage.setItem(
+        TASK_STORAGE,
+        JSON.stringify(getTasks())
+    );
 }
 
 function renderTasks() {
     const list = $("taskList");
+    if (!list) return;
 
     list.replaceChildren();
 
-    let total = 0;
-    let completed = 0;
+    const tasks = getTasks();
+    const completed = tasks.filter(task => task.done).length;
 
-    for (let id = 0; id < 16; id++) {
-        const task = getTask(id);
-
-        if (!task) continue;
-
-        total++;
-
-        if (task.completed) completed++;
-
+    tasks.forEach((task, index) => {
         const row = document.createElement("div");
-        row.className = "task-row";
+        row.className = "task-item";
 
-        const title = document.createElement("span");
-        title.textContent = task.title;
-        title.className = task.completed ? "task-done" : "";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = task.done;
 
-        const toggle = document.createElement("button");
-        toggle.textContent = task.completed ? "Undo" : "Complete";
-        toggle.className = "secondary";
-
-        toggle.addEventListener("click", () => {
-            ASM.task_toggle(id);
-
-            saveTasks();
+        checkbox.addEventListener("change", () => {
+            ASM.task_toggle(index);
+            saveTasksToStorage();
             renderTasks();
         });
+
+        const label = document.createElement("span");
+        label.textContent = task.title;
+        label.className = task.done ? "completed" : "";
 
         const remove = document.createElement("button");
+        remove.type = "button";
         remove.textContent = "Delete";
-        remove.className = "danger";
 
         remove.addEventListener("click", () => {
-            ASM.task_delete(id);
-
-            saveTasks();
+            ASM.task_delete(index);
+            saveTasksToStorage();
             renderTasks();
         });
 
-        row.append(title, toggle, remove);
-
+        row.append(checkbox, label, remove);
         list.appendChild(row);
-    }
+    });
 
-    $("taskStatus").textContent =
-        `${completed} completed / ${total} total`;
+    setText("taskStatus", `${completed} of ${tasks.length} completed`);
+
+    const progress = $("taskProgressBar");
+
+    if (progress) {
+        const percentage = tasks.length
+            ? (completed / tasks.length) * 100
+            : 0;
+
+        progress.style.width = `${percentage}%`;
+    }
 }
 
-function addTask() {
-    if (!ASM) return;
+function setupTasks() {
+    const saved = JSON.parse(
+        localStorage.getItem(TASK_STORAGE) || "[]"
+    );
 
-    const title = $("taskInput").value.trim();
+    saved.slice(0, 16).forEach(task => {
+        const index = ASM.task_create();
 
-    if (!title) {
-        $("taskStatus").textContent =
-            "Enter a task first.";
-        return;
+        if (index < 0 || index >= 16) return;
+
+        const length = writeString(task.title || "", 244);
+        ASM.task_set_title(index, SCRATCH, length);
+
+        if (task.done) {
+            ASM.task_toggle(index);
+        }
+    });
+
+    if ($("addTask")) {
+        $("addTask").addEventListener("click", () => {
+            const title = $("taskInput")?.value.trim();
+
+            if (!title) {
+                setStatus("taskStatus", "Enter a task first.");
+                return;
+            }
+
+            const index = ASM.task_create();
+
+            if (index < 0 || index >= 16) {
+                setStatus("taskStatus", "Task list is full.");
+                return;
+            }
+
+            const length = writeString(title, 244);
+            ASM.task_set_title(index, SCRATCH, length);
+
+            if ($("taskInput")) $("taskInput").value = "";
+
+            saveTasksToStorage();
+            renderTasks();
+        });
     }
 
-    const id = ASM.task_create();
-
-    if (id === -1) {
-        $("taskStatus").textContent =
-            "Task storage is full.";
-        return;
-    }
-
-    const length = writeText(title, 244);
-
-    ASM.task_set_title(id, SCRATCH, length);
-
-    $("taskInput").value = "";
-
-    saveTasks();
     renderTasks();
 }
 
+/* =========================================
+   STARTUP
+   ========================================= */
 
-// =============================================
-// CONNECT ALL CONTROLS
-// =============================================
+async function startProjectASM() {
+    setStatus("engineStatus", "Loading WebAssembly engine...");
 
-function connectControls() {
-    $("calculateButton").addEventListener("click", calculate);
-
-    $("saveNote").addEventListener("click", saveNote);
-    $("newNote").addEventListener("click", newNote);
-    $("deleteNote").addEventListener("click", deleteNote);
-
-    $("timerStart").addEventListener("click", startTimer);
-    $("timerPause").addEventListener("click", pauseTimer);
-    $("timerReset").addEventListener("click", resetTimer);
-
-    $("convertButton").addEventListener("click", convertValue);
-
-    $("addTask").addEventListener("click", addTask);
-}
-
-
-// =============================================
-// LOAD CENTRAL ASM ENGINE
-// =============================================
-
-async function loadASM() {
     try {
-        setEngineStatus("Loading ASM Core...", false);
+        const wasmUrl = new URL(
+            "./wasm/core.wasm",
+            document.baseURI
+        );
 
-        const response = await fetch("./wasm/core.wasm");
+        const response = await fetch(wasmUrl);
 
         if (!response.ok) {
-            throw new Error("Could not find core.wasm.");
+            throw new Error(
+                `Could not load core.wasm: HTTP ${response.status}`
+            );
         }
 
         const bytes = await response.arrayBuffer();
+
+        if (bytes.byteLength === 0) {
+            throw new Error("core.wasm was empty.");
+        }
 
         const result = await WebAssembly.instantiate(bytes);
 
         ASM = result.instance.exports;
 
-        // Restore browser-persisted data into WASM memory
-        restoreNotes();
-        restoreTasks();
+        if (!ASM.memory) {
+            throw new Error("WASM memory export is missing.");
+        }
 
-        // Display restored data
-        renderNotes();
-        renderTasks();
-        displayTimer();
+        const requiredExports = [
+            "add", "sub", "mul", "div",
+            "square", "square_root", "absolute", "percentage",
+            "note_active", "create_note", "set_title",
+            "set_content", "delete_note",
+            "note_title_ptr", "note_title_len",
+            "note_content_ptr", "note_content_len",
+            "timer_set", "timer_tick", "timer_remaining",
+            "timer_reset",
+            "km_to_miles", "miles_to_km",
+            "meters_to_feet", "kg_to_pounds",
+            "c_to_f", "f_to_c",
+            "task_active", "task_create", "task_delete",
+            "task_toggle", "task_done", "task_set_title",
+            "task_title_ptr", "task_title_len"
+        ];
 
-        // Connect interface controls
-        connectControls();
+        const missing = requiredExports.filter(
+            name => typeof ASM[name] !== "function"
+        );
 
-        setEngineStatus("ASM Core Online");
+        if (missing.length) {
+            throw new Error(
+                "Missing WASM exports: " + missing.join(", ")
+            );
+        }
+
+        setupCalculator();
+        setupNotes();
+        setupTimer();
+        setupConverter();
+        setupTasks();
+
+        setStatus("engineStatus", "WebAssembly engine online.");
+        console.log("Project ASM started successfully.");
 
     } catch (error) {
-        setEngineStatus("Engine Error: " + error.message, false);
+        console.error("Project ASM engine error:", error);
 
-        console.error("ASM Engine:", error);
+        setStatus(
+            "engineStatus",
+            "Engine Error: " + error.message
+        );
     }
 }
 
-loadASM();
+document.addEventListener("DOMContentLoaded", startProjectASM);

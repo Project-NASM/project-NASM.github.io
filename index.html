@@ -1,399 +1,216 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#090d18">
-  <meta name="description" content="Project ASM - An all-in-one utility suite powered by WebAssembly.">
-  <title>Project ASM | Utility Suite</title>
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Project NASM</title>
+    <meta name="description" content="Project NASM - Your all-in-one utility suite.">
+
+    <!-- Project NASM Favicon -->
+    <link rel="icon" href="./favicon.png?v=3" type="image/png">
+
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
-
-<div class="app-layout">
-
-  <!-- SIDEBAR -->
-  <aside class="sidebar">
-    <div class="logo">PROJECT <span>ASM</span></div>
-    <p class="sidebar-subtitle">ALL-IN-ONE UTILITY SUITE</p>
-
-    <div class="nav-label">WORKSPACE</div>
-
-    <nav class="nav-links">
-      <a href="#dashboard" class="active">Dashboard</a>
-      <a href="#calculator">Calculator</a>
-      <a href="#notepad">Notepad</a>
-      <a href="#timer">Timer</a>
-      <a href="#converter">Converter</a>
-      <a href="#tasks">Task Manager</a>
-    </nav>
-  </aside>
-
-  <!-- MAIN CONTENT -->
-  <main class="main-content">
-
-    <!-- TOPBAR -->
-    <header class="topbar">
-      <div>
-        <h1 class="page-title">ASM Dashboard</h1>
-        <p class="page-subtitle">Your tools. One workspace.</p>
-      </div>
-
-      <div class="engine-status" id="engineStatus">
-        Loading ASM Engine...
-      </div>
-    </header>
-
-    <!-- DASHBOARD -->
-    <section id="dashboard">
-      <div class="section-heading">
-        <div class="section-number">00 / OVERVIEW</div>
-        <h2>Welcome to Project ASM</h2>
-        <p>A collection of everyday utilities powered by WebAssembly.</p>
-      </div>
-
-      <div class="card-grid">
-
-        <article class="card">
-          <h3>Calculator</h3>
-          <p>Perform mathematical operations using the ASM engine.</p>
-          <a class="btn" href="#calculator">Open Calculator</a>
-        </article>
-
-        <article class="card">
-          <h3>Notepad</h3>
-          <p>Create, edit, and save your notes.</p>
-          <a class="btn" href="#notepad">Open Notepad</a>
-        </article>
-
-        <article class="card">
-          <h3>Timer</h3>
-          <p>Set countdowns and manage your time.</p>
-          <a class="btn" href="#timer">Open Timer</a>
-        </article>
-
-        <article class="card">
-          <h3>Converter</h3>
-          <p>Convert common units and measurements.</p>
-          <a class="btn" href="#converter">Open Converter</a>
-        </article>
-
-        <article class="card">
-          <h3>Task Manager</h3>
-          <p>Organize your tasks and track completion.</p>
-          <a class="btn" href="#tasks">Open Tasks</a>
-        </article>
-
-      </div>
-    </section>
-
-    <!-- CALCULATOR -->
-    <section id="calculator">
-      <div class="section-heading">
-        <div class="section-number">01 / CALCULATOR</div>
-        <h2>ASM Calculator</h2>
-        <p>Perform calculations through WebAssembly.</p>
-      </div>
-
-      <div class="card">
-
-        <div class="calculator-grid">
-
-          <div class="form-group">
-            <label for="numberA">First Number</label>
-            <input
-              type="number"
-              id="numberA"
-              step="any"
-              placeholder="Enter first number"
-            >
-          </div>
-
-          <div class="form-group">
-            <label for="numberB">Second Number</label>
-            <input
-              type="number"
-              id="numberB"
-              step="any"
-              placeholder="Enter second number"
-            >
-          </div>
-
-        </div>
-
-        <div class="form-group">
-          <label for="operation">Operation</label>
-
-          <select id="operation">
-            <option value="add">Addition (+)</option>
-            <option value="sub">Subtraction (-)</option>
-            <option value="mul">Multiplication (×)</option>
-            <option value="div">Division (÷)</option>
-            <option value="square">Square (x²)</option>
-            <option value="square_root">Square Root (√x)</option>
-            <option value="absolute">Absolute Value (|x|)</option>
-            <option value="percentage">Percentage (A × B / 100)</option>
-          </select>
-        </div>
-
-        <button id="calculateButton" type="button">
-          Calculate
-        </button>
-
-        <div class="result-panel">
-          <div class="result-label">CALCULATION RESULT</div>
-          <div class="result-value" id="result">Waiting...</div>
-        </div>
-
-        <p class="status-message" id="calculatorStatus"></p>
-
-      </div>
-    </section>
-
-    <!-- NOTEPAD -->
-    <section id="notepad">
-      <div class="section-heading">
-        <div class="section-number">02 / NOTEPAD</div>
-        <h2>ASM Notepad</h2>
-        <p>Create and manage your notes.</p>
-      </div>
-
-      <div class="notes-layout">
-
-        <div class="card">
-          <h3>Your Notes</h3>
-
-          <button id="newNote" type="button">
-            + New Note
-          </button>
-
-          <div class="notes-list" id="notesList">
-          </div>
-        </div>
-
-        <div class="card">
-
-          <div class="form-group">
-            <label for="noteTitle">Note Title</label>
-            <input
-              type="text"
-              id="noteTitle"
-              placeholder="Enter note title"
-              maxlength="128"
-            >
-          </div>
-
-          <div class="form-group">
-            <label for="noteContent">Note Content</label>
-            <textarea
-              id="noteContent"
-              placeholder="Start writing..."
-            ></textarea>
-          </div>
-
-          <div class="button-row">
-            <button id="saveNote" type="button">
-              Save Note
-            </button>
-
-            <button id="deleteNote" class="danger" type="button">
-              Delete Note
-            </button>
-          </div>
-
-          <p class="status-message" id="noteStatus">
-            Ready.
-          </p>
-
-        </div>
-
-      </div>
-    </section>
-
-    <!-- TIMER -->
-    <section id="timer">
-      <div class="section-heading">
-        <div class="section-number">03 / TIMER</div>
-        <h2>ASM Timer</h2>
-        <p>Set a countdown and manage your time.</p>
-      </div>
-
-      <div class="card">
-
-        <div class="calculator-grid">
-
-          <div class="form-group">
-            <label for="timerMinutes">Minutes</label>
-            <input
-              type="number"
-              id="timerMinutes"
-              min="0"
-              max="999"
-              value="5"
-            >
-          </div>
-
-          <div class="form-group">
-            <label for="timerSeconds">Seconds</label>
-            <input
-              type="number"
-              id="timerSeconds"
-              min="0"
-              max="59"
-              value="0"
-            >
-          </div>
-
-        </div>
-
-        <div class="timer-display">
-
-          <p>TIME REMAINING</p>
-
-          <h2 id="timerDisplay">05:00</h2>
-
-        </div>
-
-        <div class="button-row">
-
-          <button id="timerStart" type="button">
-            Start
-          </button>
-
-          <button id="timerPause" class="secondary" type="button">
-            Pause
-          </button>
-
-          <button id="timerReset" class="danger" type="button">
-            Reset
-          </button>
-
-        </div>
-
-        <p class="status-message" id="timerStatus">
-          Ready.
-        </p>
-
-      </div>
-    </section>
-
-    <!-- CONVERTER -->
-    <section id="converter">
-      <div class="section-heading">
-        <div class="section-number">04 / CONVERSION</div>
-        <h2>ASM Converter</h2>
-        <p>Convert common measurement units.</p>
-      </div>
-
-      <div class="card">
-
-        <div class="form-group">
-          <label for="convertValue">Input Value</label>
-
-          <input
-            type="number"
-            id="convertValue"
-            step="any"
-            placeholder="Enter value"
-          >
-        </div>
-
-        <div class="form-group">
-          <label for="convertType">Conversion Type</label>
-
-          <select id="convertType">
-            <option value="km_to_miles">Kilometers → Miles</option>
-            <option value="miles_to_km">Miles → Kilometers</option>
-            <option value="meters_to_feet">Meters → Feet</option>
-            <option value="kg_to_pounds">Kilograms → Pounds</option>
-            <option value="c_to_f">Celsius → Fahrenheit</option>
-            <option value="f_to_c">Fahrenheit → Celsius</option>
-          </select>
-        </div>
-
-        <button id="convertButton" type="button">
-          Convert
-        </button>
-
-        <div class="converter-result">
-
-          <h3>CONVERSION RESULT</h3>
-
-          <div class="result-value" id="convertResult">
-            Waiting...
-          </div>
-
-        </div>
-
-      </div>
-    </section>
-
-    <!-- TASK MANAGER -->
-    <section id="tasks">
-      <div class="section-heading">
-        <div class="section-number">05 / PRODUCTIVITY</div>
-        <h2>ASM Task Manager</h2>
-        <p>Keep track of your tasks.</p>
-      </div>
-
-      <div class="card">
-
-        <div class="form-group">
-          <label for="taskInput">New Task</label>
-
-          <input
-            type="text"
-            id="taskInput"
-            maxlength="244"
-            placeholder="What needs to get done?"
-          >
-        </div>
-
-        <button id="addTask" type="button">
-          Add Task
-        </button>
-
-        <div class="task-progress">
-
-          <div class="result-label">TASK PROGRESS</div>
-
-          <p id="taskStatus">
-            0 completed / 0 total
-          </p>
-
-          <div class="progress-track">
-            <div
-              class="progress-bar"
-              id="taskProgressBar"
-            ></div>
-          </div>
-
-        </div>
-
-        <div style="margin-top: 25px;">
-          <h3>Your Tasks</h3>
-
-          <div class="task-list" id="taskList">
-          </div>
-        </div>
-
-      </div>
-    </section>
-
-    <!-- FOOTER -->
-    <footer>
-      <strong>PROJECT ASM</strong>
-      <p>POWERED BY WEBASSEMBLY</p>
-      <p>VERSION 0.4</p>
-    </footer>
-
-  </main>
-</div>
-
-<!-- ASM JAVASCRIPT BRIDGE -->
-<script src="js/bridge.js"></script>
-
+    <div class="app-layout">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon"></div>
+                <h2>PROJECT NASM</h2>
+            </div>
+
+            <nav class="nav-links">
+                <a href="#dashboard">Dashboard</a>
+                <a href="#calculator">Calculator</a>
+                <a href="#notepad">Notepad</a>
+                <a href="#timer">Timer</a>
+                <a href="#converter">Converter</a>
+                <a href="#tasks">Tasks</a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <span>PROJECT NASM</span>
+                <small>Utility Suite</small>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+
+            <header class="topbar" id="dashboard">
+                <div>
+                    <p class="section-number">PROJECT NASM / HOME</p>
+                    <h1>Dashboard</h1>
+                    <p>Your tools. All in one place.</p>
+                </div>
+
+                <div class="engine-status" id="engineStatus">
+                    Loading NASM Engine...
+                </div>
+            </header>
+
+            <!-- Calculator -->
+            <section id="calculator">
+                <div class="section-heading">
+                    <span class="section-number">01 / CALCULATE</span>
+                    <h2>Calculator</h2>
+                </div>
+
+                <div class="card">
+                    <div class="card-grid">
+                        <div>
+                            <label for="numberA">First number</label>
+                            <input type="number" id="numberA" placeholder="Enter a number">
+                        </div>
+
+                        <div>
+                            <label for="numberB">Second number</label>
+                            <input type="number" id="numberB" placeholder="Enter a number">
+                        </div>
+                    </div>
+
+                    <label for="operation">Operation</label>
+                    <select id="operation">
+                        <option value="add">Addition (+)</option>
+                        <option value="sub">Subtraction (-)</option>
+                        <option value="mul">Multiplication (×)</option>
+                        <option value="div">Division (÷)</option>
+                        <option value="square">Square first number</option>
+                        <option value="sqrt">Square root of first number</option>
+                        <option value="abs">Absolute value of first number</option>
+                        <option value="percentage">Percentage</option>
+                    </select>
+
+                    <button type="button" id="calculateButton" class="btn">Calculate</button>
+
+                    <div class="result-panel">
+                        <span>RESULT</span>
+                        <h3 id="result">0</h3>
+                    </div>
+
+                    <p id="calculatorStatus"></p>
+                </div>
+            </section>
+
+            <!-- Notepad -->
+            <section id="notepad">
+                <div class="section-heading">
+                    <span class="section-number">02 / WRITE</span>
+                    <h2>Notepad</h2>
+                </div>
+
+                <div class="card">
+                    <label for="noteTitle">Note title</label>
+                    <input type="text" id="noteTitle" placeholder="Untitled note">
+
+                    <label for="noteContent">Content</label>
+                    <textarea id="noteContent" rows="8" placeholder="Start writing..."></textarea>
+
+                    <div class="button-row">
+                        <button type="button" id="saveNote" class="btn">Save Note</button>
+                        <button type="button" id="newNote" class="btn secondary">New Note</button>
+                        <button type="button" id="deleteNote" class="btn danger">Delete Note</button>
+                    </div>
+
+                    <p id="noteStatus"></p>
+
+                    <h3>Saved Notes</h3>
+                    <div id="notesList"></div>
+                </div>
+            </section>
+
+            <!-- Timer -->
+            <section id="timer">
+                <div class="section-heading">
+                    <span class="section-number">03 / TIME</span>
+                    <h2>Timer</h2>
+                </div>
+
+                <div class="card timer-card">
+                    <div class="card-grid">
+                        <div>
+                            <label for="timerMinutes">Minutes</label>
+                            <input type="number" id="timerMinutes" min="0" value="5">
+                        </div>
+
+                        <div>
+                            <label for="timerSeconds">Seconds</label>
+                            <input type="number" id="timerSeconds" min="0" max="59" value="0">
+                        </div>
+                    </div>
+
+                    <div class="timer-display" id="timerDisplay">05:00</div>
+
+                    <div class="button-row">
+                        <button type="button" id="timerStart" class="btn">Start</button>
+                        <button type="button" id="timerPause" class="btn secondary">Pause</button>
+                        <button type="button" id="timerReset" class="btn danger">Reset</button>
+                    </div>
+
+                    <p id="timerStatus"></p>
+                </div>
+            </section>
+
+            <!-- Converter -->
+            <section id="converter">
+                <div class="section-heading">
+                    <span class="section-number">04 / CONVERT</span>
+                    <h2>Converter</h2>
+                </div>
+
+                <div class="card">
+                    <label for="convertValue">Value</label>
+                    <input type="number" id="convertValue" placeholder="Enter a value">
+
+                    <label for="convertType">Conversion</label>
+                    <select id="convertType">
+                        <option value="km_to_miles">Kilometers to Miles</option>
+                        <option value="miles_to_km">Miles to Kilometers</option>
+                        <option value="meters_to_feet">Meters to Feet</option>
+                        <option value="kg_to_pounds">Kilograms to Pounds</option>
+                        <option value="c_to_f">Celsius to Fahrenheit</option>
+                        <option value="f_to_c">Fahrenheit to Celsius</option>
+                    </select>
+
+                    <button type="button" id="convertButton" class="btn">Convert</button>
+
+                    <div class="result-panel">
+                        <span>RESULT</span>
+                        <h3 id="convertResult">0</h3>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tasks -->
+            <section id="tasks">
+                <div class="section-heading">
+                    <span class="section-number">05 / ORGANIZE</span>
+                    <h2>Tasks</h2>
+                </div>
+
+                <div class="card">
+                    <label for="taskInput">New task</label>
+                    <input type="text" id="taskInput" placeholder="What needs doing?">
+
+                    <button type="button" id="addTask" class="btn">Add Task</button>
+
+                    <div class="task-progress">
+                        <div id="taskProgressBar"></div>
+                    </div>
+
+                    <p id="taskStatus"></p>
+                    <div id="taskList"></div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script src="js/bridge.js"></script>
 </body>
 </html>
